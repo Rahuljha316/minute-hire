@@ -116,6 +116,50 @@ components:
               properties:
                 id: { type: string, format: uuid }
                 title: { type: string }
+    ActionCounts:
+      type: object
+      description: One count per action (every action is present, 0 when unused)
+      properties:
+        LOGIN: { type: integer, example: 42 }
+        LOGIN_FAILED: { type: integer, example: 3 }
+        LOGOUT: { type: integer, example: 20 }
+        AI_INTERACTION: { type: integer, example: 118 }
+        AI_ERROR: { type: integer, example: 4 }
+        ACCESS_DENIED: { type: integer, example: 2 }
+    AdminStats:
+      type: object
+      properties:
+        totals:
+          type: object
+          properties:
+            all: { type: integer, example: 189 }
+            byAction: { $ref: '#/components/schemas/ActionCounts' }
+            byRole:
+              type: object
+              properties:
+                ADMIN: { type: integer, example: 25 }
+                TEACHER: { type: integer, example: 70 }
+                STUDENT: { type: integer, example: 92 }
+                UNKNOWN: { type: integer, example: 2, description: Logs with no role (failed login for an unknown email) }
+        ai:
+          type: object
+          properties:
+            total: { type: integer, example: 122 }
+            success: { type: integer, example: 118 }
+            failure: { type: integer, example: 4 }
+            successRate: { type: number, nullable: true, example: 0.967, description: success / total, null when there were no AI calls }
+            averageLatencyMs: { type: integer, nullable: true, example: 1840, description: Mean latency of successful AI calls }
+        today:
+          type: object
+          properties:
+            since: { type: string, format: date-time, example: '2026-11-29T00:00:00.000Z' }
+            all: { type: integer, example: 31 }
+            byAction: { $ref: '#/components/schemas/ActionCounts' }
+            aiInteractions: { type: integer, example: 12 }
+            aiErrors: { type: integer, example: 1 }
+            logins: { type: integer, example: 6 }
+            activeUsers: { type: integer, example: 3, description: Distinct users with at least one log today }
+        generatedAt: { type: string, format: date-time }
     Pagination:
       type: object
       properties:
@@ -414,6 +458,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/stats:
+    get:
+      tags: [Admin]
+      summary: Dashboard statistics
+      description: |
+        Requires `logs:read:all`. Totals by action and by role (the role recorded on each log;
+        `UNKNOWN` is a failed login for an unknown email), AI success and failure counts, the
+        average latency of successful AI calls, and counts for today (since 00:00 UTC).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Current statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AdminStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/ai/conversations:
     post:
       tags: [AI]

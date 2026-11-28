@@ -8,6 +8,7 @@ import { apiNotFound, errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
 import { swaggerJsonRouter, swaggerUiRouter } from './docs/swagger.js';
 import { adminLogsRouter } from './modules/admin/adminLogs.routes.js';
+import { adminStatsRouter } from './modules/admin/adminStats.routes.js';
 import { conversationsRouter } from './modules/ai/conversations.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
@@ -38,6 +39,7 @@ export function createApp() {
   });
   api.use('/auth', authRouter);
   api.use('/admin/logs', adminLogsRouter);
+  api.use('/admin/stats', adminStatsRouter);
   api.use('/ai/conversations', conversationsRouter);
   app.use('/api/v1', api);
   app.use('/api', apiNotFound);

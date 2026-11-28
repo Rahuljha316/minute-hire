@@ -107,6 +107,7 @@ const ADMIN_ROUTES: MatrixRoute[] = [
   { method: 'get', path: '/api/v1/admin/logs', allowed: { ADMIN: 200 } },
   { method: 'get', path: '/api/v1/admin/logs?action=LOGIN&page=1&limit=5', allowed: { ADMIN: 200 } },
   { method: 'get', path: `/api/v1/admin/logs/${randomUUID()}`, allowed: { ADMIN: 404 } },
+  { method: 'get', path: '/api/v1/admin/stats', allowed: { ADMIN: 200 } },
 ];
 
 // Teacher/Student routes: ADMIN must get 403 + ACCESS_DENIED. The allowed statuses show the
