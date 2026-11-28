@@ -1,0 +1,45 @@
+@font-face { font-family: 'Creato Display'; src: url('/fonts/CreatoDisplay-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Creato Display'; src: url('/fonts/CreatoDisplay-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Creato Display'; src: url('/fonts/CreatoDisplay-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-500-latin.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Swap the typeface here. */
+  --font-sans: 'Creato Display', system-ui, sans-serif;
+  --font-quote: 'Inter', system-ui, sans-serif;
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body {
+  margin: 0;
+  background: #fff;
+  color: #1C2035;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.4;
+}
+img { display: block; max-width: none; }
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-container px-[15px]; }
+  .eyebrow { @apply text-base leading-[1.4] text-body; }
+  /* Display H1: 40 (phone) / 70 (>=640) / 86 (desktop) */
+  .h1 { @apply text-[40px] leading-[1.1] sm:text-[70px] sm:tracking-[-2.58px] lg:text-[86px]; }
+  /* Section H2: 32 / 36 (>=640) / 50 tablet / 60 desktop */
+  .h2 { @apply text-[32px] leading-[1.1] sm:text-[36px] md:text-[50px] md:tracking-[-1.8px] lg:text-[60px]; }
+  .sec-pad { @apply py-10 md:py-[50px] lg:py-[60px]; }
+}
+
+@media (min-width: 810px) {
+  .hero-tilt { transform: rotateX(30deg); transform-origin: 50% 50%; }
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12.5%, #000 87.5%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 12.5%, #000 87.5%, transparent 100%);
+}
