@@ -29,7 +29,7 @@ const HOVER = 'group-hover:opacity-100 group-focus-visible:opacity-100'
 // 44px tall, radius 10, padding 11px 16px, gap 4px. Hover (~400ms ease-in-out):
 // background changes, the label rolls up (or crossfades), the arrow exits up-right
 // while a second arrow enters from bottom-left.
-export function Button({ label, variant = 'dark', href = './contact', arrow = true, roll = true, shadow, className = '' }: Props) {
+export function Button({ label, variant = 'dark', href = '#', arrow = true, roll = true, shadow, className = '' }: Props) {
   const v = look[variant]
   return (
     <a

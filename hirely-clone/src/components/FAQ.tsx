@@ -21,14 +21,14 @@ export function FAQ() {
   return (
     <section className="bg-white py-10 md:py-[50px] lg:py-[60px]">
       <div className="container-x flex flex-col gap-[30px] lg:flex-row lg:justify-between lg:gap-5">
-        <div className="flex flex-col items-start lg:w-[522px]">
+        <div className="flex max-w-[450px] flex-col items-start md:max-w-none lg:w-[522px]">
           <Reveal y={60}><h2 className="h2">Frequenlty asked questions</h2></Reveal>
           <Reveal y={60} delay={0.2} className="mt-[26px] lg:mt-[30px]">
             <Button label="Try Hirely" variant="light" />
           </Reveal>
         </div>
 
-        <Reveal y={100} className="flex flex-col gap-4 lg:w-[630px] lg:shrink-0">
+        <Reveal y={100} className="flex max-w-[630px] flex-col gap-4 md:max-w-none lg:w-[630px] lg:shrink-0">
           {questions.map((q, i) => {
             const on = i === open
             return (
@@ -37,7 +37,9 @@ export function FAQ() {
                 <div aria-hidden className={`absolute inset-0 rounded-card bg-pale transition-opacity duration-[330ms] ease-out ${on ? 'opacity-100' : 'opacity-0'}`} />
                 <button
                   type="button"
+                  id={`faq-q-${i}`}
                   aria-expanded={on}
+                  aria-controls={`faq-a-${i}`}
                   onClick={() => setOpen(i)}
                   className="relative flex w-full items-start justify-between pl-[10px] pr-[10px] text-left md:pl-[30px] md:pr-5"
                 >
@@ -47,6 +49,9 @@ export function FAQ() {
                 {/* Height animates via grid rows 0fr <-> 1fr (~330ms). */}
                 <div
                   className={`relative grid pt-[10px] transition-[grid-template-rows] duration-[330ms] ease-[cubic-bezier(0.33,1,0.68,1)] md:pt-[18px] ${on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                  id={`faq-a-${i}`}
+                  role="region"
+                  aria-labelledby={`faq-q-${i}`}
                   aria-hidden={!on}
                   {...(on ? {} : { inert: '' })}
                 >

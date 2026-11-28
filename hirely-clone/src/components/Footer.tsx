@@ -1,11 +1,11 @@
 import { A } from '../ui/assets'
 
 const pages = [
-  { label: 'Features', href: './features' },
-  { label: 'Company', href: './company' },
-  { label: 'Article', href: './blogs' },
-  { label: 'Article Single', href: './blogs/hiring-made-simple-with-our-new-ai-powered-candidate-matching' },
-  { label: 'Pricing', href: './pricing' },
+  { label: 'Features', href: '#features' },
+  { label: 'Company', href: '#' },
+  { label: 'Article', href: '#' },
+  { label: 'Article Single', href: '#' },
+  { label: 'Pricing', href: '#' },
 ]
 
 function LinkCol({ title, links }: { title: string; links: { label: string; href: string }[] }) {
@@ -32,7 +32,7 @@ export function Footer() {
         <div className="flex flex-col gap-[30px] md:gap-[39px] lg:grid lg:grid-cols-[445px_191px_1fr_298px] lg:gap-0">
           {/* Logo + email */}
           <div className="flex flex-col">
-            <a href="./"><img src={A.logo} alt="Hirely" width={92} height={27} /></a>
+            <a href="/"><img src={A.logo} alt="Hirely" width={92} height={27} /></a>
             <p className="mt-5 text-body lg:mt-[50px]">Email</p>
             <a href="mailto:support@onixtheme.com" {...ext} className="mt-[8.6px]">support@onixtheme.com</a>
           </div>
@@ -42,12 +42,12 @@ export function Footer() {
             <div className="grid grid-cols-2 md:flex md:gap-10 lg:contents">
               <LinkCol title="Pages" links={pages} />
               <div className="flex flex-col gap-10 md:flex-row md:gap-10 lg:flex-col lg:gap-[30px]">
-                <LinkCol title="Utility" links={[{ label: '404', href: './404' }]} />
+                <LinkCol title="Utility" links={[{ label: '404', href: '#' }]} />
                 <LinkCol
                   title="Policy"
                   links={[
-                    { label: 'Privacy Policy', href: './privacy/privacy-policy' },
-                    { label: 'Terms & Conditions', href: './terms/privacy-policy' },
+                    { label: 'Privacy Policy', href: '#' },
+                    { label: 'Terms & Conditions', href: '#' },
                   ]}
                 />
               </div>
@@ -59,7 +59,7 @@ export function Footer() {
                   type="email"
                   placeholder="Email"
                   aria-label="Email"
-                  className="h-[43px] w-full min-w-0 flex-1 rounded-btn bg-surface p-3 font-[Inter,system-ui,sans-serif] text-base text-ink placeholder:text-muted focus:outline-none md:w-[190px] md:flex-none"
+                  className="h-[43px] w-full min-w-0 flex-1 rounded-btn bg-surface p-3 font-[Inter,system-ui,sans-serif] text-base text-ink placeholder:text-muted md:w-[190px] md:flex-none"
                 />
                 <button type="submit" className="h-11 w-[104px] shrink-0 rounded-btn bg-ink px-4 text-white">Subscribe</button>
               </form>

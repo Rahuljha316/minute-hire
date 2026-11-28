@@ -8,7 +8,7 @@ function CardText({ badge, title, text }: { badge: string; title: string; text: 
     <div className="flex flex-col items-start gap-5">
       <Reveal y={0} className="rounded-badge bg-pale px-[14px] py-[10px] text-[14px] leading-[1.4]">{badge}</Reveal>
       <Reveal y={0} className="flex flex-col gap-3">
-        <h4 className="text-[18px] font-bold leading-[1.4] md:text-[20px] lg:text-[22px]">{title}</h4>
+        <h3 className="text-[18px] font-bold leading-[1.4] md:text-[20px] lg:text-[22px]">{title}</h3>
         <p className="text-body">{text}</p>
       </Reveal>
     </div>
@@ -34,18 +34,18 @@ function Orbit() {
             className="absolute left-1/2 top-1/2"
             style={{ transform: `translate(calc(-50% + ${t.x * 105}px), calc(-50% + ${t.y * 105}px))` }}
           >
-            <img src={t.src} alt="" className={`orbit-tile aspect-square ${t.size}`} />
+            <img src={t.src} alt="" width={76} height={76} loading="lazy" className={`orbit-tile aspect-square h-auto ${t.size}`} />
           </div>
         ))}
       </div>
-      <img src={A.appIcon} alt="Hirely" className="absolute left-1/2 top-1/2 h-[100px] w-[100px] -translate-x-1/2 -translate-y-1/2 md:h-[130px] md:w-[130px]" />
+      <img src={A.appIcon} alt="Hirely" width={130} height={130} loading="lazy" className="absolute left-1/2 top-1/2 h-[100px] w-[100px] -translate-x-1/2 -translate-y-1/2 md:h-[130px] md:w-[130px]" />
     </div>
   )
 }
 
 function Card({ box, children }: { box: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
       {box}
       {children}
     </div>
@@ -66,8 +66,8 @@ export function ExtraFeatures() {
         <div className="flex flex-col gap-10 md:flex-row md:gap-5">
           <Card
             box={
-              <Reveal y={80} className="flex h-[319px] items-center justify-center rounded-card bg-surface p-[30px] md:h-[399px] md:p-[70px]">
-                <img src={A.notification} alt="Attendance notification" width={273} height={259} />
+              <Reveal y={80} className="flex items-center justify-center rounded-card bg-surface p-[30px] md:p-[70px]">
+                <img src={A.notification} alt="Attendance notification" width={273} height={259} loading="lazy" className="h-auto w-[273px] max-w-full" />
               </Reveal>
             }
           >

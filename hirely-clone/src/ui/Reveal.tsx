@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { motion, useInView, useReducedMotion } from 'framer-motion'
+import { m, useInView, useReducedMotion } from 'framer-motion'
 import { EASE_OUT } from './motion'
 
 // Entrance animation (REFERENCE.md §4): opacity 0 -> 1 with translateY(y) -> 0
@@ -38,7 +38,7 @@ if (typeof window !== 'undefined') {
 }
 
 const canObserve = typeof window !== 'undefined' && 'IntersectionObserver' in window
-const tags = { div: motion.div, span: motion.span, li: motion.li, p: motion.p }
+const tags = { div: m.div, span: m.span, li: m.li, p: m.p }
 
 export function Reveal({ children, y = 60, scale, delay = 0, duration = 1.2, className, as = 'div' }: RevealProps) {
   const reduce = useReducedMotion()
@@ -60,7 +60,7 @@ export function Reveal({ children, y = 60, scale, delay = 0, duration = 1.2, cla
     return <Tag className={className}>{children}</Tag>
   }
 
-  const M = tags[as] as typeof motion.div
+  const M = tags[as] as typeof m.div
   const hidden = scale != null ? { opacity: 0, scale } : { opacity: 0, y }
   const visible = scale != null ? { opacity: 1, scale: 1 } : { opacity: 1, y: 0 }
   return (

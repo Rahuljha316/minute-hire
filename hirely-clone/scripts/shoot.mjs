@@ -5,13 +5,16 @@
 //   node scripts/shoot.mjs motion [outDir]            reference vs build side by side at fixed scroll
 //                                                     positions (hero tilt, quote reveal, Key Features)
 //                                                     plus a button mid-hover (default out: reference/build-1.2/motion)
+//   node scripts/shoot.mjs widths [outDir] [widths]   reference vs build full pages at in-between widths, with
+//                                                     doc heights, overflow and line-count differences
+//                                                     (default out: reference/build-1.3/widths)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const BUILD = process.env.BUILD_URL || 'http://localhost:5173/'
 const REF = 'https://hirelysaas.framer.website/'
-const mode = process.argv[2] === 'motion' ? 'motion' : 'full'
-const argOff = process.argv[2] === 'motion' || process.argv[2] === 'full' ? 1 : 0
+const mode = ['motion', 'widths'].includes(process.argv[2]) ? process.argv[2] : 'full'
+const argOff = ['motion', 'full', 'widths'].includes(process.argv[2]) ? 1 : 0
 const names = ['02-hero', '03-benefits', '04-features', '05-author', '06-app', '07-brand', '08-feature', '09-faq', '10-cta', '12-footer']
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -68,6 +71,60 @@ if (mode === 'full') {
     for (let i = 0; i < els.length; i++) await els[i].screenshot({ path: `${out}/${w}/${names[i]}.png` })
     await page.screenshot({ path: `${out}/${w}/01-navbar.png`, clip: { x: 0, y: 0, width: w, height: 90 } })
     await page.close()
+  }
+} else if (mode === 'widths') {
+  // Reference vs build at in-between widths: document height, horizontal overflow, and
+  // every heading/paragraph/link whose line count differs (matched by text).
+  const out = process.argv[2 + argOff] || 'reference/build-1.3/widths'
+  const widths = (process.argv[3 + argOff] || '360,414,809,810,1199,1200,1280,1920').split(',').map(Number)
+  const scan = (page) => page.evaluate(() => {
+    const vw = document.documentElement.clientWidth
+    const lines = {}
+    for (const el of document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,a,button,label')) {
+      const r = el.getBoundingClientRect()
+      if (!r.width || !el.offsetParent || getComputedStyle(el).visibility === 'hidden') continue
+      if (el.querySelector('h1,h2,h3,h4,h5,h6,p,div')) continue
+      const key = el.textContent.replace(/\s+/g, ' ').trim()
+      if (key.length < 3 || key in lines) continue
+      // Line count from the text nodes' own boxes (ignores decorative spans), counting the
+      // first copy only when a label is doubled for a hover roll.
+      let tops = []
+      const count = (skipHidden) => {
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        if (!n.textContent.trim() || (skipHidden && n.parentElement.closest('[aria-hidden="true"]'))) continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        for (const rc of range.getClientRects()) if (rc.width > 1 && !tops.some((t) => Math.abs(t - rc.top) < rc.height / 2)) tops.push(rc.top)
+      }
+      }
+      count(true)
+      if (!tops.length) count(false) // all text is aria-hidden (e.g. the per-character quote)
+      lines[key] = tops.length
+    }
+    const wide = [...document.querySelectorAll('body *')].filter((e) => {
+      const r = e.getBoundingClientRect()
+      return r.width && r.right > vw + 1 && !e.closest('.marquee-mask, [aria-hidden="true"], [inert]')
+    }).slice(0, 5).map((e) => `${e.tagName}.${String(e.className).slice(0, 40)} right=${Math.round(e.getBoundingClientRect().right)}`)
+    return { docH: document.documentElement.scrollHeight, scrollW: document.documentElement.scrollWidth, vw, lines, wide }
+  })
+  for (const w of widths) {
+    mkdirSync(`${out}/${w}`, { recursive: true })
+    const res = {}
+    for (const [k, url] of [['ref', REF], ['build', BUILD]]) {
+      const page = await open(url, w, 900)
+      await settle(page)
+      res[k] = await scan(page)
+      await page.evaluate(() => Object.defineProperty(window, 'innerHeight', { get: () => 900, configurable: true }))
+      await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' })
+      await page.screenshot({ path: `${out}/${w}/${k}.png`, fullPage: true })
+      await page.close()
+    }
+    const diffs = Object.keys(res.build.lines).filter((t) => res.ref.lines[t] && res.build.lines[t] && res.ref.lines[t] !== res.build.lines[t])
+      .map((t) => `  ${t.slice(0, 60)}: ref ${res.ref.lines[t]} build ${res.build.lines[t]}`)
+    console.log(`${w}: docH ref ${res.ref.docH} build ${res.build.docH} | scrollW build ${res.build.scrollW}/${res.build.vw} ref ${res.ref.scrollW}/${res.ref.vw}`)
+    if (res.build.wide.length) console.log('  overflow:', res.build.wide.join('; '))
+    if (diffs.length) console.log(diffs.join('\n'))
   }
 } else {
   const out = process.argv[2 + argOff] || 'reference/build-1.2/motion'

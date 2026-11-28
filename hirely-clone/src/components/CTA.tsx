@@ -7,7 +7,7 @@ export function CTA() {
     <section className="bg-white py-10 md:py-[50px] lg:py-[60px]">
       <div className="container-x">
         <div className="relative overflow-hidden rounded-cta px-[15px] py-10 text-center md:py-[100px] lg:py-[130px]">
-          <img src={A.ctaBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={A.ctaBg} srcSet={A.ctaBgSet} sizes="(min-width: 1310px) 1280px, calc(100vw - 30px)" width={1280} height={634} loading="lazy" decoding="async" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="relative flex flex-col items-center">
             <Reveal y={50}><p className="text-[14px] leading-[1.4]">Sign up</p></Reveal>
             <Reveal y={70} delay={0.2} className="mt-4">

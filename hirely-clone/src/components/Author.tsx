@@ -38,7 +38,7 @@ export function Author() {
 
   return (
     <section ref={section} className="relative overflow-hidden bg-white pb-[60px] pt-10 md:py-[50px] lg:py-[60px]">
-      <img src={A.authorBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      <img src={A.authorBg} alt="" width={1440} height={402} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       <div className="container-x relative flex flex-col items-center text-center">
         <Reveal scale={0.5}><img src={A.quote} alt="" width={55} height={42} /></Reveal>
         {/* One span per character. Unrevealed characters sit at opacity 0.2. Words are kept unbreakable. */}

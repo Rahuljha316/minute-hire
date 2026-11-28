@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { motion, useMotionTemplate, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import { m, useMotionTemplate, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { A } from '../ui/assets'
 import { useMediaQuery } from '../ui/motion'
 import { Reveal } from '../ui/Reveal'
@@ -27,7 +27,7 @@ export function Hero() {
       {/* Gradient wash is a bitmap. It ends a fixed distance above the section bottom. */}
       <picture className="pointer-events-none absolute inset-x-0 top-0 bottom-[230px] md:bottom-[516px] lg:bottom-[736px]">
         <source media="(min-width: 810px)" srcSet={A.heroBg} />
-        <img src={A.heroBgPhone} alt="" className="h-full w-full object-cover" />
+        <img src={A.heroBgPhone} alt="" width={780} height={1800} {...{ fetchpriority: "high" }} className="h-full w-full object-cover" />
       </picture>
 
       <div className="container-x relative flex flex-col items-center gap-[50px] pt-[120px] md:gap-[76px] md:pt-[150px] lg:pt-[154px]">
@@ -53,9 +53,9 @@ export function Hero() {
         {/* Dashboard mockup with the scroll-linked tilt. .hero-tilt is the static
             start state used before hydration. */}
         <div className="w-full md:max-w-[1064px]">
-          <motion.div data-hero-tilt style={{ transform }} className="hero-tilt h-[255px] overflow-hidden rounded-[10px] shadow-mock-phone md:h-auto md:rounded-card md:shadow-mock">
-            <img src={A.heroMock} alt="Hirely dashboard" className="block w-full md:aspect-[4244/3144]" />
-          </motion.div>
+          <m.div data-hero-tilt style={{ transform }} className="hero-tilt h-[255px] overflow-hidden rounded-[10px] shadow-mock-phone md:h-auto md:rounded-card md:shadow-mock">
+            <img src={A.heroMock} srcSet={A.heroMockSet} sizes="(min-width: 1094px) 1064px, calc(100vw - 30px)" width={1280} height={948} {...{ fetchpriority: "high" }} alt="Hirely dashboard" className="block h-auto w-full md:aspect-[4244/3144]" />
+          </m.div>
         </div>
       </div>
     </section>

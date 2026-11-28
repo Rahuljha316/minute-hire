@@ -13,7 +13,8 @@
   --font-quote: 'Inter', system-ui, sans-serif;
 }
 
-html { -webkit-font-smoothing: antialiased; }
+/* position: relative so framer-motion can measure useScroll targets against the page. */
+html { -webkit-font-smoothing: antialiased; position: relative; }
 body {
   margin: 0;
   background: #fff;
@@ -61,3 +62,6 @@ img { display: block; max-width: none; }
     transition-delay: 0s !important;
   }
 }
+
+/* Keyboard focus ring (focus-visible only, so mouse clicks look unchanged). */
+:focus-visible { outline: 2px solid #1C2035; outline-offset: 2px; }

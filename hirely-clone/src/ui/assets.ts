@@ -8,18 +8,22 @@ export const A = {
   close: i('LgurPxHZIHzm4PLVPMN3ScdZlM.svg'),
   heroBg: i('e04d4WPQCY488uJ2B4J0CSuII.webp'),
   heroBgPhone: i('FplIXr2fplw92OJ50TSl4G9J0zk.webp'),
-  heroMock: i('3G1rfzUNYT3vWyVXOhlq5p5r8.webp'),
+  // Resized from 3G1rfzUNYT3vWyVXOhlq5p5r8.webp (4244px) by scripts/optimize-images.mjs
+  heroMock: i('hero-mock-1280.webp'),
+  heroMockSet: ['800', '1280', '2546'].map((w) => `${i(`hero-mock-${w}.webp`)} ${w}w`).join(', '),
   arrow: i('NMC9ISmEMh6Hub1PqL29rgx56E.svg'),
   benefitIntegrated: i('6dM3NzpNkDvcxj6z1JBBxPmsnE.svg'),
   benefitSupport: i('ypVEKHi71qsKSMz0eemskTuMA.svg'),
   benefitTime: i('D1jYJ1uqslk6zVwUc83UisNN0Pk.svg'),
   feat1: i('gwIEOFO3LCxBK9cLQ3qUjAZdHQ.webp'),
+  feat1Set: `${i('feat1-560.webp')} 560w, ${i('gwIEOFO3LCxBK9cLQ3qUjAZdHQ.webp')} 800w`,
   feat2: i('5p1ZOSUPjUUsyivEDdnxgXYJzA.webp'),
   feat3: i('vIngO9xI04yxuo8sndjCMzB0.webp'),
   authorBg: i('Lwm1GJdEAMHmmBnJTpu5TxQRerc.webp'),
   quote: i('vbtfcAzvfZZsJREtLWRxqSNeNpY.svg'),
   attractsAuthor: i('JrOUAUQNW3Tnxjlxrkf5xkNeAI.svg'),
   appCard: i('O5jt3MDTqarMcEocltkL6IZ6Fc.webp'),
+  appCardSet: `${i('app-card-560.webp')} 560w, ${i('O5jt3MDTqarMcEocltkL6IZ6Fc.webp')} 816w`,
   appCardAlt: i('IVPglFa7KALqHqHYbT9WEKdu0Os.webp'),
   brands: [
     { src: i('7GuYx9u87JKU35UNCORUssb4bA.svg'), w: 114, alt: 'attracts' },
@@ -35,5 +39,7 @@ export const A = {
   orbitOlab: i('lJl7HaBY7F90EzEB9uPFgl8UnE.svg'),
   orbitElio: i('bvJMKavEtcrLaPaPRX8JyMd640o.svg'),
   faqChevron: i('RRBMz1VERnPKRZJqnIiHIAGQ8g.svg'),
-  ctaBg: i('OlyawsjCtkxJ3LBVqnRf2Mcn4JE.png'),
+  // Resized from OlyawsjCtkxJ3LBVqnRf2Mcn4JE.png (5120px, 1MB) by scripts/optimize-images.mjs
+  ctaBg: i('cta-bg-1280.webp'),
+  ctaBgSet: ['800', '1280', '2560'].map((w) => `${i(`cta-bg-${w}.webp`)} ${w}w`).join(', '),
 }
