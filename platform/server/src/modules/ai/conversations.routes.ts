@@ -188,10 +188,11 @@ conversationsRouter.post(
           errorCode: code,
           errorType: llmErr.type,
           error: llmErr.message,
+          attempts: llmErr.attempts,
           ...(llmErr.upstreamStatus !== undefined && { upstreamStatus: llmErr.upstreamStatus }),
         },
         latencyMs: llmErr.latencyMs,
-        model: provider.model,
+        model: llmErr.model ?? provider.model,
       });
       throw new AppError(502, code, ERROR_MESSAGES[llmErr.type], { userMessageId: userMessage.id });
     }
@@ -211,7 +212,7 @@ conversationsRouter.post(
           statusCode: 201,
           conversationId: conversation.id,
           requestPayload,
-          responsePayload: { reply },
+          responsePayload: { reply, attempts: result.attempts ?? 1 },
           latencyMs: result.latencyMs,
           model: result.model,
           tokensUsed: result.tokensUsed ?? null,

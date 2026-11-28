@@ -15,6 +15,8 @@ export interface GenerateResult {
   model: string;
   tokensUsed?: number;
   latencyMs: number;
+  /** Provider calls made, including retries and fallback. */
+  attempts?: number;
 }
 
 export interface LLMProvider {
@@ -31,6 +33,10 @@ export class LLMError extends Error {
     message: string,
     public readonly latencyMs: number,
     public readonly upstreamStatus?: number,
+    /** Provider calls made before giving up (retries and fallback included). */
+    public readonly attempts = 1,
+    /** The model used by the last attempt. */
+    public readonly model?: string,
   ) {
     super(message);
     this.name = 'LLMError';

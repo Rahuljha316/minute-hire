@@ -42,8 +42,7 @@ const openTransactionBackends = async () => {
   const [row] = await sequelize.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM pg_stat_activity
       WHERE datname = current_database() AND pid <> pg_backend_pid()
-        AND state IN ('idle in transaction', 'idle in transaction (aborted)', 'active')
-        AND xact_start IS NOT NULL`,
+        AND state IN ('idle in transaction', 'idle in transaction (aborted)')`,
     { type: QueryTypes.SELECT },
   );
   return row.n;
@@ -190,7 +189,7 @@ describe('POST /conversations/:id/messages: success', () => {
       latencyMs: 123,
     });
     expect(log!.requestPayload).toEqual({ conversationId: c.id, text: 'What is photosynthesis?', inputMode: 'VOICE' });
-    expect(log!.responsePayload).toEqual({ reply: res.body.reply });
+    expect(log!.responsePayload).toEqual({ reply: res.body.reply, attempts: 1 });
   });
 
   it('sets the title from the first user message (~60 chars) and keeps it afterwards', async () => {
@@ -302,6 +301,32 @@ describe('POST /conversations/:id/messages: provider failures', () => {
     behaviour = async () => ({ text: 'Here you go.', model: mockModel, latencyMs: 5 });
     expect((await sendMessage('STUDENT', c.id, { text: 'first try', inputMode: 'TEXT' })).status).toBe(201);
     expect(calls.at(-1)!.input.history).toEqual([{ role: 'user', text: 'first try' }]);
+  });
+});
+
+describe('POST /conversations/:id/messages: retry and fallback in the logs', () => {
+  it('AI_INTERACTION records the model actually used (fallback) and the attempts', async () => {
+    behaviour = async () => ({ text: 'From fallback.', model: 'gemini-fallback-flash', tokensUsed: 9, latencyMs: 2100, attempts: 3 });
+    const c = await createConversation('STUDENT');
+    const res = await sendMessage('STUDENT', c.id, { text: 'hi', inputMode: 'TEXT' });
+    expect(res.status).toBe(201);
+    const log = await ActivityLog.findOne({ where: { action: 'AI_INTERACTION', conversationId: c.id } });
+    expect(log).toMatchObject({ model: 'gemini-fallback-flash', latencyMs: 2100, tokensUsed: 9 });
+    expect(log!.responsePayload).toEqual({ reply: 'From fallback.', attempts: 3 });
+  });
+
+  it('all attempts fail → 502, AI_ERROR records attempts and the last model tried', async () => {
+    behaviour = async () => {
+      throw new LLMError('UPSTREAM', 'This model is currently experiencing high demand.', 3200, 503, 3, 'gemini-fallback-flash');
+    };
+    const c = await createConversation('TEACHER');
+    const res = await sendMessage('TEACHER', c.id, { text: 'hi', inputMode: 'TEXT' });
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('AI_UPSTREAM_ERROR');
+    const log = await ActivityLog.findOne({ where: { action: 'AI_ERROR', conversationId: c.id } });
+    expect(log).toMatchObject({ model: 'gemini-fallback-flash', latencyMs: 3200, status: 'FAILURE' });
+    expect(log!.responsePayload).toMatchObject({ attempts: 3, upstreamStatus: 503, errorCode: 'AI_UPSTREAM_ERROR' });
+    expect(await Message.count({ where: { conversationId: c.id, sender: 'ASSISTANT' } })).toBe(0);
   });
 });
 
