@@ -110,7 +110,7 @@ minute-hire/
 3. Migrations pass `{ tableName, schema: 'minutehire' }` to every `queryInterface` call. Raw SQL always names the schema explicitly (`minutehire.users`).
 4. **Production database:** before the first deploy, run once from your machine with the External URL:
    1. Back up the data: `pg_dump -Fc -f backup-before-minutehire.dump`.
-   2. Save the current list of `public` tables (`public-tables-before.txt`).
+   2. Save the current list of `public` tables: `npm run db:snapshot-public -- public-tables-before.txt`.
 
 ### 4.2 Sequelize configuration (`config/database.ts`)
 ```ts
@@ -138,15 +138,16 @@ new Sequelize(env.DATABASE_URL, {
 - **Roles and status values:** stored as `STRING` with `isIn` validation plus a DB `CHECK` constraint. Native ENUMs are avoided because of Sequelize bugs outside the `public` schema.
 
 ### 4.3 Schema isolation verification
-- `db/verifyIsolation.ts`: run with `npm run db:verify`, and also checked by `/health` and the test suite. It confirms:
+- `db/verifyIsolation.ts`: run with `npm run db:verify [-- --public-snapshot <file>]`, and also checked by server startup, `/health` and the test suite. It confirms:
   1. `information_schema.tables WHERE table_schema = 'minutehire'` returns exactly `users, conversations, messages, activity_logs, SequelizeMeta, SequelizeData`.
-  2. No MinuteHire table name (`users`, `conversations`, `messages`, `activity_logs`, `SequelizeMeta`, `SequelizeData`) was created in `public` by this app. On Render, the `public` table list is compared with `public-tables-before.txt`, which must match exactly.
+  2. The `public` table list matches a snapshot taken with `npm run db:snapshot-public -- <file>` before MinuteHire first touched the database; any added or removed table fails. It does **not** look for our table names in `public`: the shared production database very likely already has `public.users` and possibly `public."SequelizeMeta"`, and those are fine. Without `--public-snapshot`, check 2 is reported as "skipped (no snapshot)", not as a failure.
   3. Every model's `getTableName()` returns `{ schema: 'minutehire', … }`.
   4. Every foreign key in `minutehire` references only tables in `minutehire`.
-- **Automated test:** migrate a fresh `minutehire_test` database and assert checks 1–4. Then run migrate-down and migrate-up again, and assert `public` is still unchanged.
+- **Startup and `/health`** run checks 1, 3 and 4 only (no snapshot is available there).
+- **Automated test:** snapshot `public`, migrate a fresh `minutehire_test` database and assert checks 1–4 against the snapshot. Then run migrate-down and migrate-up again, and assert `public` is still unchanged. A second test first creates `public.users` and `public."SequelizeMeta"`, then asserts that migrations, seeding and the startup check still pass and that both tables (structure and rows) are unchanged.
 - **Production:**
-  1. After the first deploy, run `npm run db:verify` against the External URL.
-  2. Compare the `public` table list with the saved snapshot.
+  1. After the first deploy, run `npm run db:verify -- --public-snapshot public-tables-before.txt` against the External URL.
+  2. All four checks must pass (check 2 compares `public` with the saved snapshot).
   3. Record the result before submitting.
 
 ### 4.4 Models
@@ -354,7 +355,7 @@ Claude does the build time. The ✅ checkpoint is what you verify before the nex
   1. Validate environment variables.
   2. Umzug bootstrap: `CREATE SCHEMA IF NOT EXISTS minutehire`, then `migrator.up()`.
   3. `seeder.up()` (idempotent).
-  4. Isolation check: refuse to start if it fails.
+  4. Isolation check (checks 1, 3 and 4 of §4.3; check 2 needs the snapshot and is run with `db:verify`): refuse to start if it fails.
   5. Start listening.
 - **Environment variables:** `DATABASE_URL` (Render **Internal** URL), `DB_SCHEMA=minutehire`, `DB_SSL=false`, `JWT_SECRET`, `GEMINI_API_KEY`, `NODE_ENV=production`, `SEED_ADMIN_PASSWORD`, `SEED_TEACHER_PASSWORD`, `SEED_STUDENT_PASSWORD`.
 - **Region:** the web service goes in the same region as the database.

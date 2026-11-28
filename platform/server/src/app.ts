@@ -6,6 +6,8 @@ import path from 'node:path';
 import { isProd, SERVER_ROOT } from './config/env.js';
 import { apiNotFound, errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
+import { swaggerJsonRouter, swaggerUiRouter } from './docs/swagger.js';
+import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { VERSION } from './version.js';
 
@@ -25,11 +27,14 @@ export function createApp() {
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/health', healthRouter);
+  app.use('/swagger.json', swaggerJsonRouter);
+  app.use('/swagger', swaggerUiRouter);
 
   const api = express.Router();
   api.get('/', (_req, res) => {
     res.json({ name: 'MinuteHire API', version: VERSION, docs: '/swagger' });
   });
+  api.use('/auth', authRouter);
   app.use('/api/v1', api);
   app.use('/api', apiNotFound);
 

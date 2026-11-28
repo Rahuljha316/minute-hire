@@ -1,4 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { UniqueConstraintError, ValidationError } from 'sequelize';
+import { ZodError } from 'zod';
 import { isProd } from '../config/env.js';
 
 export class AppError extends Error {
@@ -27,6 +29,22 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
 
   if (err instanceof AppError) {
     ({ status, code, message, details } = err);
+  } else if (err instanceof ZodError) {
+    status = 400;
+    code = 'VALIDATION_ERROR';
+    message = 'Request validation failed';
+    details = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  } else if (err instanceof UniqueConstraintError) {
+    // Checked before ValidationError: UniqueConstraintError is a subclass of it.
+    status = 409;
+    code = 'CONFLICT';
+    message = 'A record with these values already exists';
+    details = err.errors.map((e) => ({ path: e.path, message: e.message }));
+  } else if (err instanceof ValidationError) {
+    status = 400;
+    code = 'VALIDATION_ERROR';
+    message = 'Validation failed';
+    details = err.errors.map((e) => ({ path: e.path, message: e.message }));
   } else if (err?.type === 'entity.too.large') {
     status = 413;
     code = 'PAYLOAD_TOO_LARGE';
