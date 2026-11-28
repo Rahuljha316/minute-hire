@@ -11,12 +11,20 @@ info:
 
     Errors always look like `{ "error": { "code", "message", "details"?, "requestId" } }`.
 
-    This is the Stage 2.1 subset; the full specification follows in Stage 2.7.
+    This is the Stage 2.3 subset (auth, AI conversations, admin activity logs); the full specification follows in Stage 2.7.
+
+    **RBAC:** routes check permissions, not role names. ADMIN has `logs:read:all` and `users:read`;
+    TEACHER and STUDENT have `ai:converse` and `conversations:read:own`. A missing permission returns
+    403 and writes an `ACCESS_DENIED` activity log.
 servers:
   - url: /
 tags:
   - name: System
   - name: Auth
+  - name: AI
+    description: Teacher and Student conversations with the AI assistant (Gemini)
+  - name: Admin
+    description: Requires the `logs:read:all` permission (Admin)
 components:
   securitySchemes:
     bearerAuth:
@@ -50,12 +58,168 @@ components:
         lastLoginAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    Action:
+      type: string
+      enum: [LOGIN, LOGIN_FAILED, LOGOUT, AI_INTERACTION, AI_ERROR, ACCESS_DENIED]
+    LogStatus:
+      type: string
+      enum: [SUCCESS, FAILURE]
+    LogUser:
+      type: object
+      nullable: true
+      description: The user the entry belongs to (null for an unknown email or a deleted user)
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+    ActivityLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid, nullable: true }
+        userRole:
+          allOf: [{ $ref: '#/components/schemas/Role' }]
+          nullable: true
+          description: The role at the time of the event
+        action: { $ref: '#/components/schemas/Action' }
+        conversationId: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/LogStatus' }
+        statusCode: { type: integer, nullable: true, example: 403 }
+        latencyMs: { type: integer, nullable: true }
+        model: { type: string, nullable: true }
+        tokensUsed: { type: integer, nullable: true }
+        ipAddress: { type: string, nullable: true }
+        userAgent: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/LogUser' }
+    ActivityLogDetail:
+      allOf:
+        - $ref: '#/components/schemas/ActivityLog'
+        - type: object
+          properties:
+            requestPayload:
+              type: object
+              nullable: true
+              additionalProperties: true
+              description: Secrets are stored as "[REDACTED]"; strings over 4 KB are truncated.
+              example:
+                method: GET
+                path: /api/v1/admin/logs
+                missingPermission: logs:read:all
+            responsePayload:
+              type: object
+              nullable: true
+              additionalProperties: true
+            conversation:
+              type: object
+              nullable: true
+              properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer, example: 1 }
+        limit: { type: integer, example: 20 }
+        total: { type: integer, example: 57 }
+        totalPages: { type: integer, example: 3 }
+    InputMode:
+      type: string
+      enum: [VOICE, TEXT]
+    Conversation:
+      type: object
+      properties:
+        id: { type: string, format: uuid, example: 7c9e6679-7425-40de-944b-e07fc1f90ae7 }
+        userId: { type: string, format: uuid }
+        title: { type: string, example: What is photosynthesis? }
+        roleContext: { type: string, enum: [TEACHER, STUDENT], description: "Taken from the user's role, never from the request" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        conversationId: { type: string, format: uuid }
+        sender: { type: string, enum: [USER, ASSISTANT] }
+        content: { type: string, example: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light? }
+        inputMode: { $ref: '#/components/schemas/InputMode' }
+        createdAt: { type: string, format: date-time }
+    ConversationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Conversation'
+        - type: object
+          properties:
+            messages:
+              type: array
+              description: Oldest first
+              items: { $ref: '#/components/schemas/Message' }
   responses:
     Unauthorized:
       description: Missing, invalid or expired token
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    BadRequest:
+      description: Validation error (bad query parameter or a malformed id)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: The user's role lacks the required permission. An ACCESS_DENIED log is written.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: FORBIDDEN
+              message: You do not have permission to perform this action
+              details: { missingPermission: logs:read:all }
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limit reached (messages are limited to about 20 per minute per user)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many messages, please wait a minute and try again
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+    AiUpstreamError:
+      description: |
+        The AI provider failed. `code` is `AI_TIMEOUT` (no reply within 15s), `AI_RATE_LIMITED`
+        (provider quota, HTTP 429) or `AI_UPSTREAM_ERROR` (invalid key or any other provider error).
+        The USER message is kept and an `AI_ERROR` activity log is written; the client may retry.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            timeout:
+              value:
+                error:
+                  code: AI_TIMEOUT
+                  message: The AI service did not reply in time. Please try again.
+                  details: { userMessageId: 9b2f1c1e-3c55-4f0e-8a51-0c1f6a1d2b3c }
+                  requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+            rateLimited:
+              value:
+                error:
+                  code: AI_RATE_LIMITED
+                  message: The AI service is busy right now. Please try again in a moment.
+                  details: { userMessageId: 9b2f1c1e-3c55-4f0e-8a51-0c1f6a1d2b3c }
+                  requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+            upstream:
+              value:
+                error:
+                  code: AI_UPSTREAM_ERROR
+                  message: The AI service returned an error. Please try again.
+                  details: { userMessageId: 9b2f1c1e-3c55-4f0e-8a51-0c1f6a1d2b3c }
+                  requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
 paths:
   /health:
     get:
@@ -190,3 +354,188 @@ paths:
                 properties:
                   message: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/admin/logs:
+    get:
+      tags: [Admin]
+      summary: List activity logs (newest first)
+      description: |
+        Requires `logs:read:all`. Filters combine with AND. Results are sorted by `createdAt`
+        descending. Payloads are omitted here; fetch one log by id to see them.
+        A Teacher or Student gets 403 and an `ACCESS_DENIED` log entry is written.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' }, description: Role recorded on the log entry }
+        - { name: userId, in: query, schema: { type: string, format: uuid } }
+        - { name: action, in: query, schema: { $ref: '#/components/schemas/Action' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/LogStatus' } }
+        - name: from
+          in: query
+          description: Inclusive lower bound on `createdAt` (ISO 8601 date or date-time)
+          schema: { type: string, example: '2026-11-01' }
+        - name: to
+          in: query
+          description: Inclusive upper bound on `createdAt`. A date-only value means the end of that day (UTC).
+          schema: { type: string, example: '2026-11-30' }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: One page of activity logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActivityLog' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/logs/{id}:
+    get:
+      tags: [Admin]
+      summary: One activity log with its request and response payloads
+      description: Requires `logs:read:all`. Secrets in payloads were redacted when the log was written.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The activity log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ActivityLogDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/ai/conversations:
+    post:
+      tags: [AI]
+      summary: Start a conversation
+      description: |
+        Requires `ai:converse` (Teacher, Student). `roleContext` comes from the user's role.
+        Without a title the conversation is called "New conversation" until the first message,
+        whose first ~60 characters become the title.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200, example: Fractions practice }
+      responses:
+        '201':
+          description: The new conversation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Conversation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [AI]
+      summary: Your own conversations (newest first)
+      description: "Requires `conversations:read:own`. Only the caller's conversations are returned."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: One page of conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Conversation' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/ai/conversations/{id}:
+    get:
+      tags: [AI]
+      summary: One of your conversations with its messages
+      description: |
+        Requires `conversations:read:own`. Owner only: another user's conversation returns 404
+        (not 403), so its existence is not revealed.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The conversation and its messages, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ConversationDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/ai/conversations/{id}/messages:
+    post:
+      tags: [AI]
+      summary: Send a message and get the AI reply
+      description: |
+        Requires `ai:converse`; owner only (another user's conversation returns 404).
+        The system prompt is chosen from the caller's role (tutor for Students, teaching assistant
+        for Teachers) and the reply is short plain text meant to be spoken aloud.
+
+        Steps: the USER message is saved first; the last 10 messages are sent to Gemini (15s
+        timeout, no database transaction open); on success the ASSISTANT message and an
+        `AI_INTERACTION` log are saved in one transaction. On failure an `AI_ERROR` log is written,
+        the USER message is kept and 502 is returned.
+
+        Rate limit: about 20 messages per minute per user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text, inputMode]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 2000, description: Trimmed before validation, example: What is photosynthesis? }
+                inputMode: { $ref: '#/components/schemas/InputMode' }
+            examples:
+              voice: { value: { text: What is photosynthesis?, inputMode: VOICE } }
+              text: { value: { text: Make a five question quiz on fractions for grade 5, inputMode: TEXT } }
+      responses:
+        '201':
+          description: The AI reply and the saved ASSISTANT message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reply: { type: string, example: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light? }
+                  message: { $ref: '#/components/schemas/Message' }
+                  conversationId: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/AiUpstreamError' }

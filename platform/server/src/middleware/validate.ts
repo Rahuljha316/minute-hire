@@ -8,3 +8,19 @@ export const validateBody =
     req.body = schema.parse(req.body ?? {});
     next();
   };
+
+/** Parses req.query into res.locals.query (Express 5 makes req.query read-only). */
+export const validateQuery =
+  (schema: ZodTypeAny): RequestHandler =>
+  (req, res, next) => {
+    res.locals.query = schema.parse(req.query ?? {});
+    next();
+  };
+
+/** Parses req.params into res.locals.params. */
+export const validateParams =
+  (schema: ZodTypeAny): RequestHandler =>
+  (req, res, next) => {
+    res.locals.params = schema.parse(req.params ?? {});
+    next();
+  };

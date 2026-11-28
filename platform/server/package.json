@@ -18,9 +18,11 @@
     "db:status": "tsx src/db/cli.ts status",
     "db:verify": "tsx src/db/verifyIsolation.ts",
     "db:recreate:local": "tsx scripts/recreate-local-db.ts",
-    "db:snapshot-public": "tsx src/db/snapshotPublic.ts"
+    "db:snapshot-public": "tsx src/db/snapshotPublic.ts",
+    "ai:smoke": "tsx scripts/ai-smoke.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

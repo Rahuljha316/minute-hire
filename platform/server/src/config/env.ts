@@ -26,11 +26,15 @@ const envSchema = z.object({
     .default('minutehire'),
   DB_SSL: booleanString,
   JWT_SECRET: z.string({ required_error: 'is required' }).min(32, 'must be at least 32 characters'),
-  // Optional until Stage 2.3 (AI). Empty string is treated as unset.
+  // Required unless NODE_ENV=test (tests mock the provider); checked in loadEnv().
   GEMINI_API_KEY: z
     .string()
     .optional()
-    .transform((v) => (v && v.trim() !== '' ? v : undefined)),
+    .transform((v) => (v && v.trim() !== '' ? v.trim() : undefined)),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.8-flash')
+    .default('gemini-3.8-flash'),
   SEED_ADMIN_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),
   SEED_TEACHER_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),
   SEED_STUDENT_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),
@@ -43,7 +47,13 @@ function loadEnv(): Env {
   const raw = Object.fromEntries(
     Object.keys(envSchema.shape).map((k) => [k, process.env[k] === '' ? undefined : process.env[k]]),
   );
-  const parsed = envSchema.safeParse(raw);
+  const parsed = envSchema
+    .superRefine((e, ctx) => {
+      if (e.NODE_ENV !== 'test' && !e.GEMINI_API_KEY) {
+        ctx.addIssue({ code: 'custom', path: ['GEMINI_API_KEY'], message: 'is required (except when NODE_ENV=test)' });
+      }
+    })
+    .safeParse(raw);
   if (!parsed.success) {
     // Report variable names and rules only, never the values.
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);

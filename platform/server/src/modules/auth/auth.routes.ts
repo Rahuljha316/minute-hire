@@ -7,9 +7,9 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validateBody } from '../../middleware/validate.js';
 import { User } from '../../models/index.js';
-import { logActivity } from '../activity/activityLog.js';
+import { permissionsFor } from '../../rbac/permissions.js';
+import { activityLogService } from '../activity/activityLog.service.js';
 import { ACCESS_TOKEN_TTL, signAccessToken } from './jwt.js';
-import { permissionsFor } from './permissions.js';
 
 export const authRouter = Router();
 
@@ -39,26 +39,28 @@ authRouter.post('/login', loginLimiter, validateBody(loginSchema), async (req, r
   const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
 
   if (!user || !passwordOk || !user.isActive) {
-    await logActivity(req, {
+    await activityLogService.record(req, {
       action: 'LOGIN_FAILED',
       status: 'FAILURE',
       statusCode: 401,
       userId: user?.id ?? null,
       userRole: user?.role ?? null,
-      requestPayload: { email },
+      requestPayload: req.body, // the service redacts the password
+      responsePayload: { error: 'INVALID_CREDENTIALS' },
     });
     throw new AppError(401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS);
   }
 
   user.lastLoginAt = new Date();
   await user.save({ fields: ['lastLoginAt'] });
-  await logActivity(req, {
+  await activityLogService.record(req, {
     action: 'LOGIN',
     status: 'SUCCESS',
     statusCode: 200,
     userId: user.id,
     userRole: user.role,
-    requestPayload: { email },
+    requestPayload: req.body, // the service redacts the password
+    responsePayload: { userId: user.id, role: user.role }, // never the token
   });
 
   res.json({
@@ -80,7 +82,7 @@ authRouter.get('/me', authenticate, (req, res) => {
  */
 authRouter.post('/logout', authenticate, async (req, res) => {
   const user = req.user!;
-  await logActivity(req, {
+  await activityLogService.record(req, {
     action: 'LOGOUT',
     status: 'SUCCESS',
     statusCode: 200,
