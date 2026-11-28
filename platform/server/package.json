@@ -19,7 +19,8 @@
     "db:verify": "tsx src/db/verifyIsolation.ts",
     "db:recreate:local": "tsx scripts/recreate-local-db.ts",
     "db:snapshot-public": "tsx src/db/snapshotPublic.ts",
-    "ai:smoke": "tsx scripts/ai-smoke.ts"
+    "ai:smoke": "tsx scripts/ai-smoke.ts",
+    "docs:er": "node scripts/render-er.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

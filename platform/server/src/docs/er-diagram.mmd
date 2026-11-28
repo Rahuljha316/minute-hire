@@ -1,0 +1,55 @@
+%% MinuteHire ER diagram (schema "minutehire"). Built from src/models and migrations 0001-0004.
+%% Render: npm run docs:er  (writes er-diagram.png and er-diagram.svg next to this file)
+erDiagram
+    users ||--o{ conversations : "has (ON DELETE CASCADE)"
+    conversations ||--o{ messages : "has (ON DELETE CASCADE)"
+    users |o--o{ activity_logs : "writes (ON DELETE SET NULL)"
+    conversations |o--o{ activity_logs : "referenced by (ON DELETE SET NULL)"
+
+    users {
+        uuid id PK "gen_random_uuid()"
+        varchar(120) name "NOT NULL"
+        varchar(254) email UK "NOT NULL, UNIQUE"
+        varchar(100) password_hash "NOT NULL, bcrypt"
+        varchar(16) role "ADMIN | TEACHER | STUDENT (CHECK)"
+        boolean is_active "NOT NULL, default true"
+        timestamptz last_login_at "NULL"
+        timestamptz created_at "NOT NULL"
+        timestamptz updated_at "NOT NULL"
+    }
+
+    conversations {
+        uuid id PK
+        uuid user_id FK "NOT NULL -> users.id, CASCADE"
+        varchar(200) title "NOT NULL"
+        varchar(16) role_context "TEACHER | STUDENT"
+        timestamptz created_at "NOT NULL"
+        timestamptz updated_at "NOT NULL, index (user_id, updated_at)"
+    }
+
+    messages {
+        uuid id PK
+        uuid conversation_id FK "NOT NULL -> conversations.id, CASCADE"
+        varchar(16) sender "USER | ASSISTANT"
+        text content "NOT NULL"
+        varchar(16) input_mode "VOICE | TEXT"
+        timestamptz created_at "NOT NULL, index (conversation_id, created_at)"
+    }
+
+    activity_logs {
+        uuid id PK
+        uuid user_id FK "NULL -> users.id, SET NULL"
+        varchar(16) user_role "role at the time of the event"
+        varchar(32) action "LOGIN | LOGIN_FAILED | LOGOUT | AI_INTERACTION | AI_ERROR | ACCESS_DENIED"
+        uuid conversation_id FK "NULL -> conversations.id, SET NULL"
+        jsonb request_payload "secrets redacted"
+        jsonb response_payload
+        varchar(16) status "SUCCESS | FAILURE"
+        int status_code
+        int latency_ms
+        varchar(100) model
+        int tokens_used
+        varchar(64) ip_address
+        varchar(512) user_agent
+        timestamptz created_at "NOT NULL, index DESC"
+    }

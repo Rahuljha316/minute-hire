@@ -6,6 +6,7 @@ import path from 'node:path';
 import { isProd, SERVER_ROOT } from './config/env.js';
 import { apiNotFound, errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
+import { erDiagramRouter } from './docs/erDiagram.js';
 import { swaggerJsonRouter, swaggerUiRouter } from './docs/swagger.js';
 import { adminLogsRouter } from './modules/admin/adminLogs.routes.js';
 import { adminStatsRouter } from './modules/admin/adminStats.routes.js';
@@ -15,6 +16,24 @@ import { healthRouter } from './modules/health/health.routes.js';
 import { VERSION } from './version.js';
 
 const CLIENT_DIST = path.resolve(SERVER_ROOT, '../client/dist');
+
+/** API root: name, version and docs links. */
+export const apiRootRouter = express.Router().get('/', (_req, res) => {
+  res.json({ name: 'MinuteHire API', version: VERSION, docs: '/swagger', openapi: '/swagger.json', erDiagram: '/er-diagram' });
+});
+
+/**
+ * Every JSON route, by mount path. createApp() mounts exactly these, and the OpenAPI coverage
+ * test walks them, so a new route cannot be added without appearing in openapi.yaml.
+ */
+export const ROUTE_MOUNTS = [
+  { prefix: '/health', router: healthRouter },
+  { prefix: '/api/v1', router: apiRootRouter },
+  { prefix: '/api/v1/auth', router: authRouter },
+  { prefix: '/api/v1/admin/logs', router: adminLogsRouter },
+  { prefix: '/api/v1/admin/stats', router: adminStatsRouter },
+  { prefix: '/api/v1/ai/conversations', router: conversationsRouter },
+] as const;
 
 export function createApp() {
   const app = express();
@@ -29,19 +48,12 @@ export function createApp() {
   }
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/health', healthRouter);
+  // Docs: Swagger UI, the raw spec and the ER diagram page.
   app.use('/swagger.json', swaggerJsonRouter);
   app.use('/swagger', swaggerUiRouter);
+  app.use(erDiagramRouter);
 
-  const api = express.Router();
-  api.get('/', (_req, res) => {
-    res.json({ name: 'MinuteHire API', version: VERSION, docs: '/swagger' });
-  });
-  api.use('/auth', authRouter);
-  api.use('/admin/logs', adminLogsRouter);
-  api.use('/admin/stats', adminStatsRouter);
-  api.use('/ai/conversations', conversationsRouter);
-  app.use('/api/v1', api);
+  for (const { prefix, router } of ROUTE_MOUNTS) app.use(prefix, router);
   app.use('/api', apiNotFound);
 
   if (isProd && existsSync(CLIENT_DIST)) {

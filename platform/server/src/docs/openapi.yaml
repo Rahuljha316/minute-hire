@@ -10,8 +10,10 @@ info:
     `SEED_*_PASSWORD` values), copy `accessToken`, click **Authorize** and paste it.
 
     Errors always look like `{ "error": { "code", "message", "details"?, "requestId" } }`.
+    Every response carries an `X-Request-Id` header with the same id.
 
-    This is the Stage 2.3 subset (auth, AI conversations, admin activity logs); the full specification follows in Stage 2.7.
+    **Database:** see the [ER diagram](/er-diagram) (4 tables in the `minutehire` schema).
+    The raw specification is at [/swagger.json](/swagger.json).
 
     **RBAC:** routes check permissions, not role names. ADMIN has `logs:read:all` and `users:read`;
     TEACHER and STUDENT have `ai:converse` and `conversations:read:own`. A missing permission returns
@@ -20,7 +22,11 @@ servers:
   - url: /
 tags:
   - name: System
+    description: Health and API metadata (public)
+  - name: Docs
+    description: Swagger, the raw OpenAPI document and the ER diagram (public)
   - name: Auth
+    description: JWT login, current user and logout
   - name: AI
     description: Teacher and Student conversations with the AI assistant (Gemini)
   - name: Admin
@@ -44,6 +50,25 @@ components:
             message: { type: string, example: Invalid email or password }
             details: {}
             requestId: { type: string, example: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11 }
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        env: { type: string, example: ok, description: Always ok (the server exits at startup if env validation fails) }
+        db: { type: string, enum: [ok, error] }
+        schema: { type: string, example: minutehire }
+        migrations:
+          description: Umzug status, or "error" when it cannot be read
+          oneOf:
+            - type: object
+              properties:
+                applied: { type: integer, example: 5 }
+                pending: { type: integer, example: 0 }
+            - type: string
+              enum: [error]
+        isolation: { type: string, enum: [ok, error] }
+        uptime: { type: integer, description: Seconds since the process started }
+        version: { type: string, example: 0.1.0 }
     Role:
       type: string
       enum: [ADMIN, TEACHER, STUDENT]
@@ -84,12 +109,12 @@ components:
         action: { $ref: '#/components/schemas/Action' }
         conversationId: { type: string, format: uuid, nullable: true }
         status: { $ref: '#/components/schemas/LogStatus' }
-        statusCode: { type: integer, nullable: true, example: 403 }
-        latencyMs: { type: integer, nullable: true }
-        model: { type: string, nullable: true }
-        tokensUsed: { type: integer, nullable: true }
-        ipAddress: { type: string, nullable: true }
-        userAgent: { type: string, nullable: true }
+        statusCode: { type: integer, nullable: true, example: 201 }
+        latencyMs: { type: integer, nullable: true, example: 1840 }
+        model: { type: string, nullable: true, example: gemini-3.8-flash }
+        tokensUsed: { type: integer, nullable: true, example: 212 }
+        ipAddress: { type: string, nullable: true, example: 203.0.113.7 }
+        userAgent: { type: string, nullable: true, example: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0 }
         createdAt: { type: string, format: date-time }
         user: { $ref: '#/components/schemas/LogUser' }
     ActivityLogDetail:
@@ -203,11 +228,32 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Authentication required
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
     BadRequest:
-      description: Validation error (bad query parameter or a malformed id)
+      description: Validation error (bad body, query parameter or a malformed id)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details: [{ path: id, message: Must be a UUID }]
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Something went wrong
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
     Forbidden:
       description: The user's role lacks the required permission. An ACCESS_DENIED log is written.
       content:
@@ -224,6 +270,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: NOT_FOUND
+              message: Conversation not found
+              requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
     TooManyRequests:
       description: Rate limit reached (messages are limited to about 20 per minute per user)
       content:
@@ -269,35 +320,49 @@ paths:
     get:
       tags: [System]
       summary: Application, database, migration and schema-isolation status
+      description: |
+        Public. Runs `SELECT 1`, reads the Umzug migration status and repeats the schema
+        isolation checks. Returns 200 only when everything is ok; otherwise 503 with the same
+        body so the failing part is visible. Used as the Render health check path.
+      security: []
       responses:
         '200':
           description: Healthy
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  status: { type: string, example: ok }
-                  env: { type: string, example: ok }
-                  db: { type: string, enum: [ok, error] }
-                  schema: { type: string, example: minutehire }
-                  migrations:
-                    type: object
-                    properties:
-                      applied: { type: integer, example: 5 }
-                      pending: { type: integer, example: 0 }
-                  isolation: { type: string, enum: [ok, error] }
-                  uptime: { type: integer }
-                  version: { type: string }
+              schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: ok
+                env: ok
+                db: ok
+                schema: minutehire
+                migrations: { applied: 5, pending: 0 }
+                isolation: ok
+                uptime: 3600
+                version: 0.1.0
         '503':
           description: Degraded (database down, pending migrations or isolation failure)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: degraded
+                env: ok
+                db: error
+                schema: minutehire
+                migrations: error
+                isolation: error
+                uptime: 12
+                version: 0.1.0
   /api/v1:
     get:
       tags: [System]
       summary: API metadata
+      description: Public. The API name, version and links to the documentation.
+      security: []
       responses:
         '200':
-          description: Name, version and docs link
+          description: Name, version and docs links
           content:
             application/json:
               schema:
@@ -306,13 +371,50 @@ paths:
                   name: { type: string, example: MinuteHire API }
                   version: { type: string, example: 0.1.0 }
                   docs: { type: string, example: /swagger }
+                  openapi: { type: string, example: /swagger.json }
+                  erDiagram: { type: string, example: /er-diagram }
+              example: { name: MinuteHire API, version: 0.1.0, docs: /swagger, openapi: /swagger.json, erDiagram: /er-diagram }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /swagger.json:
+    get:
+      tags: [Docs]
+      summary: This OpenAPI specification as JSON
+      description: Public. The same document Swagger UI renders at `/swagger`.
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI 3 document
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+              example: { openapi: 3.0.3, info: { title: MinuteHire API, version: 0.1.0 } }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /er-diagram:
+    get:
+      tags: [Docs]
+      summary: Entity relationship diagram (HTML page)
+      description: |
+        Public. A page showing the ER diagram of the 4 tables in the `minutehire` schema, with a
+        link back to `/swagger`. The image is also at `/er-diagram.svg` and `/er-diagram.png`,
+        and the Mermaid source at `/er-diagram.mmd`.
+      security: []
+      responses:
+        '200':
+          description: HTML page
+          content:
+            text/html:
+              schema: { type: string }
+              example: '<!doctype html><html>…<img src="/er-diagram.svg" alt="Entity relationship diagram">…</html>'
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/auth/login:
     post:
       tags: [Auth]
       summary: Log in and receive an 8-hour JWT
       description: |
-        Rate-limited to 10 attempts per IP per 15 minutes. A wrong email and a wrong password
-        return the same 401. Writes a LOGIN or LOGIN_FAILED activity log.
+        Public. Rate-limited to 10 attempts per IP per 15 minutes. A wrong email and a wrong
+        password return the same 401. Writes a LOGIN or LOGIN_FAILED activity log (the password
+        is never stored). The token lasts 8 hours; send it as `Authorization: Bearer <token>`.
+      security: []
       requestBody:
         required: true
         content:
@@ -345,25 +447,49 @@ paths:
                   tokenType: { type: string, example: Bearer }
                   expiresIn: { type: string, example: 8h }
                   user: { $ref: '#/components/schemas/User' }
-        '400':
-          description: Validation error
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI…
+                tokenType: Bearer
+                expiresIn: 8h
+                user:
+                  id: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f
+                  name: Sam Student
+                  email: student@minutehire.dev
+                  role: STUDENT
+                  isActive: true
+                  lastLoginAt: '2026-11-29T09:00:00.000Z'
+                  createdAt: '2026-11-28T10:00:00.000Z'
+                  updatedAt: '2026-11-29T09:00:00.000Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401':
           description: Invalid email or password
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+                  requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
         '429':
           description: Too many login attempts
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: RATE_LIMITED
+                  message: Too many login attempts, please try again later
+                  requestId: 3f0b6d0e-6a0e-4c1b-9d0f-2f2b7a0f6c11
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/auth/me:
     get:
       tags: [Auth]
       summary: Current user and their permissions
+      description: |
+        Any authenticated user. Returns the user (never the password hash) and the permissions of
+        their role, which the client uses to choose a page. A deactivated or deleted user gets 401
+        even while the token has not expired.
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -378,7 +504,19 @@ paths:
                     type: array
                     items: { type: string }
                     example: [ai:converse, conversations:read:own]
+              example:
+                user:
+                  id: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f
+                  name: Tom Teacher
+                  email: teacher@minutehire.dev
+                  role: TEACHER
+                  isActive: true
+                  lastLoginAt: '2026-11-29T09:00:00.000Z'
+                  createdAt: '2026-11-28T10:00:00.000Z'
+                  updatedAt: '2026-11-29T09:00:00.000Z'
+                permissions: [ai:converse, conversations:read:own]
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/auth/logout:
     post:
       tags: [Auth]
@@ -397,7 +535,10 @@ paths:
                 type: object
                 properties:
                   message: { type: string }
+              example:
+                message: Logged out. Delete the access token on the client; it remains valid until it expires.
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/logs:
     get:
       tags: [Admin]
@@ -434,9 +575,27 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/ActivityLog' }
                   pagination: { $ref: '#/components/schemas/Pagination' }
+              example:
+                data:
+                  - id: 0b9e2c6a-1f3d-4e5a-8b7c-6d5e4f3a2b1c
+                    userId: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f
+                    userRole: STUDENT
+                    action: AI_INTERACTION
+                    conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    status: SUCCESS
+                    statusCode: 201
+                    latencyMs: 1840
+                    model: gemini-3.8-flash
+                    tokensUsed: 212
+                    ipAddress: 203.0.113.7
+                    userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0
+                    createdAt: '2026-11-29T09:15:02.000Z'
+                    user: { id: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f, name: Sam Student, email: student@minutehire.dev }
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/logs/{id}:
     get:
       tags: [Admin]
@@ -454,10 +613,30 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/ActivityLogDetail' }
+              example:
+                data:
+                  id: 0b9e2c6a-1f3d-4e5a-8b7c-6d5e4f3a2b1c
+                  userId: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f
+                  userRole: STUDENT
+                  action: AI_INTERACTION
+                  conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  requestPayload: { conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7, text: What is photosynthesis?, inputMode: VOICE }
+                  responsePayload: { reply: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light?, attempts: 1 }
+                  status: SUCCESS
+                  statusCode: 201
+                  latencyMs: 1840
+                  model: gemini-3.8-flash
+                  tokensUsed: 212
+                  ipAddress: 203.0.113.7
+                  userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0
+                  createdAt: '2026-11-29T09:15:02.000Z'
+                  user: { id: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f, name: Sam Student, email: student@minutehire.dev }
+                  conversation: { id: 7c9e6679-7425-40de-944b-e07fc1f90ae7, title: What is photosynthesis? }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/stats:
     get:
       tags: [Admin]
@@ -476,8 +655,25 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/AdminStats' }
+              example:
+                data:
+                  totals:
+                    all: 189
+                    byAction: { LOGIN: 42, LOGIN_FAILED: 3, LOGOUT: 20, AI_INTERACTION: 118, AI_ERROR: 4, ACCESS_DENIED: 2 }
+                    byRole: { ADMIN: 25, TEACHER: 70, STUDENT: 92, UNKNOWN: 2 }
+                  ai: { total: 122, success: 118, failure: 4, successRate: 0.967, averageLatencyMs: 1840 }
+                  today:
+                    since: '2026-11-29T00:00:00.000Z'
+                    all: 31
+                    byAction: { LOGIN: 6, LOGIN_FAILED: 0, LOGOUT: 3, AI_INTERACTION: 12, AI_ERROR: 1, ACCESS_DENIED: 0 }
+                    aiInteractions: 12
+                    aiErrors: 1
+                    logins: 6
+                    activeUsers: 3
+                  generatedAt: '2026-11-29T10:00:00.000Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/ai/conversations:
     post:
       tags: [AI]
@@ -505,9 +701,12 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/Conversation' }
+              example:
+                data: { id: 7c9e6679-7425-40de-944b-e07fc1f90ae7, userId: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f, title: New conversation, roleContext: STUDENT, createdAt: '2026-11-29T09:15:00.000Z', updatedAt: '2026-11-29T09:15:00.000Z' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
     get:
       tags: [AI]
       summary: Your own conversations (newest first)
@@ -528,9 +727,14 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Conversation' }
                   pagination: { $ref: '#/components/schemas/Pagination' }
+              example:
+                data:
+                  - { id: 7c9e6679-7425-40de-944b-e07fc1f90ae7, userId: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f, title: What is photosynthesis?, roleContext: STUDENT, createdAt: '2026-11-29T09:15:00.000Z', updatedAt: '2026-11-29T09:15:02.000Z' }
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/ai/conversations/{id}:
     get:
       tags: [AI]
@@ -550,10 +754,22 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/ConversationDetail' }
+              example:
+                data:
+                  id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  userId: 5d7c1a3e-2b4f-4c8d-9e1a-7f6b5c4d3e2f
+                  title: What is photosynthesis?
+                  roleContext: STUDENT
+                  createdAt: '2026-11-29T09:15:00.000Z'
+                  updatedAt: '2026-11-29T09:15:02.000Z'
+                  messages:
+                    - { id: 9b2f1c1e-3c55-4f0e-8a51-0c1f6a1d2b3c, conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7, sender: USER, content: What is photosynthesis?, inputMode: VOICE, createdAt: '2026-11-29T09:15:00.500Z' }
+                    - { id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d, conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7, sender: ASSISTANT, content: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light?, inputMode: VOICE, createdAt: '2026-11-29T09:15:02.000Z' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/ai/conversations/{id}/messages:
     post:
       tags: [AI]
@@ -597,9 +813,14 @@ paths:
                   reply: { type: string, example: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light? }
                   message: { $ref: '#/components/schemas/Message' }
                   conversationId: { type: string, format: uuid }
+              example:
+                reply: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light?
+                message: { id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d, conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7, sender: ASSISTANT, content: Photosynthesis is how plants turn sunlight into food. What do you think plants need besides light?, inputMode: VOICE, createdAt: '2026-11-29T09:15:02.000Z' }
+                conversationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/AiUpstreamError' }
+        '500': { $ref: '#/components/responses/InternalError' }
