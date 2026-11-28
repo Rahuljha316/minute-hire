@@ -1,0 +1,30 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+.vercel/
+*.tsbuildinfo
+*.log
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Assessment brief (kept local)
+MinuteHire — Full Stack Developer Assessment.pdf
+
+# Development-only reference material
+hirely-clone/reference/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
