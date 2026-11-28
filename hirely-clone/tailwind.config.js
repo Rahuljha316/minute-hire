@@ -1,11 +1,11 @@
 /** @type {import('tailwindcss').Config} */
 // Tokens from REFERENCE.md §1. Breakpoints: base = phone (<=809),
-// md = tablet (810-1199), lg = desktop (>=1200). sm (640) is the
-// in-phone component breakpoint where H1 grows from 40 to 70px.
+// md = tablet (810-1199), lg = desktop (>=1200). Component breakpoints
+// (568/768/769) are written inline as min-[Npx]: in index.css.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
-    screens: { sm: '640px', md: '810px', lg: '1200px' },
+    screens: { md: '810px', lg: '1200px' },
     extend: {
       colors: {
         ink: '#1C2035',

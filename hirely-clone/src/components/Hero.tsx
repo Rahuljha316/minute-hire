@@ -1,10 +1,29 @@
+import { useRef, type RefObject } from 'react'
+import { motion, useMotionTemplate, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { A } from '../ui/assets'
+import { useMediaQuery } from '../ui/motion'
 import { Reveal } from '../ui/Reveal'
 import { Button } from '../ui/Button'
 
+// Scroll-linked tilt, read from the reference (REFERENCE.md Build notes, Stage 1.2):
+// transform: perspective(1200px) rotateX(θ), origin 50% 50%, θ goes linearly from 30°
+// at scrollY 0 to 0° when the hero's bottom reaches the viewport bottom
+// (useScroll offset ["start start", "end end"]). No tilt at phone width.
+function useHeroTilt(target: RefObject<HTMLElement>) {
+  const reduce = useReducedMotion()
+  const tilts = useMediaQuery('(min-width: 810px)')
+  const { scrollYProgress } = useScroll({ target, offset: ['start start', 'end end'] })
+  const smooth = useSpring(scrollYProgress, { stiffness: 400, damping: 60, restDelta: 0.0005 })
+  const deg = useTransform(smooth, [0, 1], [30, 0])
+  const transform = useMotionTemplate`perspective(1200px) rotateX(${deg}deg)`
+  return reduce || !tilts ? 'none' : transform
+}
+
 export function Hero() {
+  const ref = useRef<HTMLElement>(null)
+  const transform = useHeroTilt(ref)
   return (
-    <section className="relative flex flex-col overflow-hidden py-10 md:py-[50px] lg:py-[60px]">
+    <section ref={ref} className="relative flex flex-col overflow-hidden py-10 md:py-[50px] lg:py-[60px]">
       {/* Gradient wash is a bitmap. It ends a fixed distance above the section bottom. */}
       <picture className="pointer-events-none absolute inset-x-0 top-0 bottom-[230px] md:bottom-[516px] lg:bottom-[736px]">
         <source media="(min-width: 810px)" srcSet={A.heroBg} />
@@ -31,12 +50,12 @@ export function Hero() {
           </Reveal>
         </div>
 
-        {/* Dashboard mockup. The wrapper carries the scroll-linked rotateX tilt (Stage 1.2);
-            for now it sits at the load-time angle of 30deg on tablet/desktop. */}
-        <div className="w-full [perspective:1200px] md:max-w-[1064px]">
-          <div className="hero-tilt h-[255px] overflow-hidden rounded-[10px] shadow-mock-phone md:h-auto md:rounded-card md:shadow-mock">
+        {/* Dashboard mockup with the scroll-linked tilt. .hero-tilt is the static
+            start state used before hydration. */}
+        <div className="w-full md:max-w-[1064px]">
+          <motion.div data-hero-tilt style={{ transform }} className="hero-tilt h-[255px] overflow-hidden rounded-[10px] shadow-mock-phone md:h-auto md:rounded-card md:shadow-mock">
             <img src={A.heroMock} alt="Hirely dashboard" className="block w-full md:aspect-[4244/3144]" />
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

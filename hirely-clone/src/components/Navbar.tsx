@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { A } from '../ui/assets'
 
 type Menu = 'home' | 'pages' | null
@@ -25,6 +26,30 @@ function Chevron({ open }: { open: boolean }) {
       height={14}
       className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
     />
+  )
+}
+
+// Dropdowns fade in/out over ~180ms ease-out (REFERENCE.md §4 row 22).
+function Fade({ children }: { children: ReactNode }) {
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+      {children}
+    </motion.div>
+  )
+}
+
+// Nav Pricing / Contact: hover background -> #A4FF79 (overlay fade); Contact's text
+// crossfades white -> ink. Only opacity animates.
+function NavButton({ href, label, dark }: { href: string; label: string; dark?: boolean }) {
+  const T = 'transition-opacity duration-[400ms] ease-in-out'
+  return (
+    <a href={href} className={`group relative flex h-11 items-center rounded-btn px-4 ${dark ? 'bg-ink text-white' : 'bg-surface'}`}>
+      <span aria-hidden className={`absolute inset-0 rounded-[inherit] bg-accent opacity-0 group-hover:opacity-100 ${T}`} />
+      <span className="relative grid">
+        <span className={`col-start-1 row-start-1 ${dark ? `group-hover:opacity-0 ${T}` : ''}`}>{label}</span>
+        {dark && <span aria-hidden className={`col-start-1 row-start-1 text-ink opacity-0 group-hover:opacity-100 ${T}`}>{label}</span>}
+      </span>
+    </a>
   )
 }
 
@@ -101,13 +126,13 @@ export function Navbar() {
                 <button type="button" onClick={() => toggle('home')} className="flex items-center gap-[5px] text-navlink">
                   Home <Chevron open={menu === 'home'} />
                 </button>
-                {menu === 'home' && <HomeDropdown />}
+                <AnimatePresence>{menu === 'home' && <Fade key="home"><HomeDropdown /></Fade>}</AnimatePresence>
               </li>
               <li className="relative">
                 <button type="button" onClick={() => toggle('pages')} className="flex items-center gap-[5px] text-navlink">
                   Pages <Chevron open={menu === 'pages'} />
                 </button>
-                {menu === 'pages' && <PagesDropdown />}
+                <AnimatePresence>{menu === 'pages' && <Fade key="pages"><PagesDropdown /></Fade>}</AnimatePresence>
               </li>
               <li><a href="./features">Features</a></li>
               <li><a href="./company">Company</a></li>
@@ -115,8 +140,8 @@ export function Navbar() {
             </ul>
           </div>
           <div className="flex items-center gap-4">
-            <a href="./pricing" className="flex h-11 items-center rounded-btn bg-surface px-4">Pricing</a>
-            <a href="./contact" className="flex h-11 items-center rounded-btn bg-ink px-4 text-white">Contact</a>
+            <NavButton href="./pricing" label="Pricing" />
+            <NavButton href="./contact" label="Contact" dark />
           </div>
         </div>
       </nav>
@@ -136,7 +161,13 @@ export function Navbar() {
             <img src={A.close} alt="" width={17} height={18} className={`transition-opacity duration-[400ms] ${mobileOpen ? 'opacity-100' : 'opacity-0'}`} />
           </button>
         </div>
-        {mobileOpen && (
+        {/* Panel height animates 0 -> auto (navbar 75 -> 355px) over ~400ms ease-in-out. */}
+        <div
+          className={`grid transition-[grid-template-rows] duration-[400ms] ease-in-out ${mobileOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+          aria-hidden={!mobileOpen}
+          {...(mobileOpen ? {} : { inert: '' })}
+        >
+          <div className="min-h-0 overflow-hidden">
           <div className="bg-menu px-4 py-6">
             <ul className="flex flex-col gap-[14.6px] text-base leading-[1.4]">
               <li>
@@ -171,7 +202,8 @@ export function Navbar() {
               <a href="./contact" className="flex h-11 items-center rounded-btn bg-surface px-4">Contact</a>
             </div>
           </div>
-        )}
+          </div>
+        </div>
       </nav>
     </header>
   )

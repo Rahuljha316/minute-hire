@@ -18,7 +18,10 @@ export function AppSection() {
           {/* App-card */}
           <Reveal y={100} delay={0.1} className="flex flex-col gap-6 rounded-card bg-surface p-5 md:w-1/2 md:p-[30px] lg:w-[414px] lg:shrink-0 lg:gap-[63px] lg:px-[30px] lg:pb-[30px] lg:pt-[50px]">
             <Reveal y={60} className="flex justify-center">
-              <img src={A.appCard} alt="Payment card" className="aspect-[320/347] w-full rounded-box object-cover md:aspect-auto md:h-[460px] lg:h-[298px] lg:w-[269px]" />
+              {/* 1px #E2E4E9 border drawn over the image, like Framer's --border overlay */}
+              <div className="relative w-full rounded-box after:pointer-events-none after:absolute after:inset-0 after:rounded-box after:border after:border-[#E2E4E9] lg:w-[269px]">
+                <img src={A.appCard} alt="Payment card" className="aspect-[320/347] w-full rounded-box object-cover md:aspect-auto md:h-[460px] lg:h-[298px] lg:w-[269px]" />
+              </div>
             </Reveal>
             <Reveal y={90} className="flex max-w-[327px] flex-col gap-3">
               <h3 className="text-[22px] font-bold leading-[1.4]">Accurate &amp; timely payments</h3>

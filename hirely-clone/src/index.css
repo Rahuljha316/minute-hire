@@ -28,18 +28,36 @@ img { display: block; max-width: none; }
 @layer components {
   .container-x { @apply mx-auto w-full max-w-container px-[15px]; }
   .eyebrow { @apply text-base leading-[1.4] text-body; }
-  /* Display H1: 40 (phone) / 70 (>=640) / 86 (desktop) */
-  .h1 { @apply text-[40px] leading-[1.1] sm:text-[70px] sm:tracking-[-2.58px] lg:text-[86px]; }
-  /* Section H2: 32 / 36 (>=640) / 50 tablet / 60 desktop */
-  .h2 { @apply text-[32px] leading-[1.1] sm:text-[36px] md:text-[50px] md:tracking-[-1.8px] lg:text-[60px]; }
+  /* Display H1 (preset 1lz2s11): 40 (<=567) / 50 (568-767) / 70 ls -2.58 (768-1199) / 86 (>=1200) */
+  .h1 { @apply text-[40px] leading-[1.1] min-[568px]:text-[50px] min-[768px]:text-[70px] min-[768px]:tracking-[-2.58px] lg:text-[86px]; }
+  /* Section H2 (preset 11696pg): 32 (<=767) / 36 (768 only) / 50 ls -1.8 (769-1199) / 60 (>=1200) */
+  .h2 { @apply text-[32px] leading-[1.1] min-[768px]:text-[36px] min-[769px]:text-[50px] min-[769px]:tracking-[-1.8px] lg:text-[60px]; }
   .sec-pad { @apply py-10 md:py-[50px] lg:py-[60px]; }
 }
 
 @media (min-width: 810px) {
-  .hero-tilt { transform: rotateX(30deg); transform-origin: 50% 50%; }
+  .hero-tilt { transform: perspective(1200px) rotateX(30deg); transform-origin: 50% 50%; }
 }
 
 .marquee-mask {
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12.5%, #000 87.5%, transparent 100%);
   mask-image: linear-gradient(to right, transparent 0%, #000 12.5%, #000 87.5%, transparent 100%);
+}
+
+/* Logo marquee: one set = 5 logos (368px) + 5 gaps of 105px = 893px, at ~70px/s. */
+.marquee-track { animation: marquee 12.757s linear infinite; will-change: transform; }
+@keyframes marquee { to { transform: translateX(-893px); } }
+
+/* Integrations orbit: ring turns clockwise once per 15s, tiles counter-rotate to stay upright. */
+.orbit-ring { animation: orbit 15s linear infinite; }
+.orbit-tile { animation: orbit 15s linear infinite reverse; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+/* Reduced motion: everything in its final state, nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
 }

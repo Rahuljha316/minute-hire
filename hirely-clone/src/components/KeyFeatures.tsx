@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useMotionValueEvent, useScroll } from 'framer-motion'
 import { A } from '../ui/assets'
 import { Reveal } from '../ui/Reveal'
 import { Button } from '../ui/Button'
@@ -12,20 +13,64 @@ const items = [
   { title: 'Modern HR, Built for Growing Teams', text: 'Scale your people operations with flexible tools designed to adapt as your company grows.' },
 ]
 
-// Desktop/tablet image cards: sticky at top 120 and 750px apart in flow, so each
-// new card slides over the previous one. Heights from the reference dump.
+// Desktop/tablet image cards. As on the reference, the card stack is sticky at top 120
+// (together with the left column) and the cards are absolutely positioned; each
+// switch slides the next card up over the previous one with a transform.
 const cards = [
   { src: A.feat1, fit: 'object-cover', cls: 'md:h-[589px] lg:h-[621px]' },
-  { src: A.feat2, fit: 'object-contain', cls: 'md:mt-[161px] md:h-[557px] lg:mt-[129px]' },
-  { src: A.feat3, fit: 'object-contain', cls: 'md:mt-[193px] md:h-[557px]' },
+  { src: A.feat2, fit: 'object-contain', cls: 'md:h-[557px]' },
+  { src: A.feat3, fit: 'object-contain', cls: 'md:h-[557px]' },
 ]
+// Card translateY per active item, measured on the reference (same at 1440 and 1024).
+const CARD_Y = [
+  [0, 750, 1500],
+  [0, 0, 601],
+  [0, 0, 0],
+]
+// Description widths: only the first item's text is 486px wide on the reference.
+const DESC_W = ['md:max-w-[486px]', 'md:max-w-[400px]', 'md:max-w-[400px]']
+
+// Active item switches when these section offsets cross the viewport centre
+// (measured on the reference at 1440×900, 1440×730 and 1024×768; see Build notes).
+const SWITCH = { lg: [1080, 1478], md: [1044, 1434] }
+// Item heights on tablet/desktop: active (per item, measured) or 61px; 10px gap.
+const ACTIVE_H = [152, 144, 152]
+const ITEM_H = 61
+const GAP = 10
 
 export function KeyFeatures() {
-  // Stage 1.2 drives `active` from scroll position.
-  const [active] = useState(0)
+  const [active, setActive] = useState(0)
+  const section = useRef<HTMLElement>(null)
+  const { scrollY } = useScroll()
+
+  const update = useCallback(() => {
+    const s = section.current
+    if (!s) return
+    const w = window.innerWidth
+    if (w < 810) return setActive(0)
+    const [a, b] = w >= 1200 ? SWITCH.lg : SWITCH.md
+    const line = window.innerHeight / 2 - s.getBoundingClientRect().top
+    setActive(line >= b ? 2 : line >= a ? 1 : 0)
+  }, [])
+  useMotionValueEvent(scrollY, 'change', update)
+  useEffect(() => {
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [update])
+
+  // Tablet/desktop: items are absolutely positioned and moved with translateY,
+  // so the switch only animates transform and opacity.
+  let y = 0
+  const tops = items.map((_, i) => {
+    const t = y
+    y += (i === active ? ACTIVE_H[i] : ITEM_H) + GAP
+    return t
+  })
+  const listH = ACTIVE_H[0] + 2 * (ITEM_H + GAP)
 
   return (
-    <section className="bg-white py-[60px] md:py-[50px] lg:py-[60px]">
+    <section ref={section} className="bg-white py-[60px] md:py-[50px] lg:py-[60px]">
       <div className="mx-auto flex w-full max-w-features flex-col gap-6 px-[15px] md:flex-row md:justify-between md:gap-[30px]">
         {/* Left column (sticky on tablet/desktop) */}
         <div className="flex flex-col md:sticky md:top-[120px] md:w-[calc(50%-15px)] md:self-start lg:w-[604px]">
@@ -34,19 +79,20 @@ export function KeyFeatures() {
           <Reveal y={60} delay={0.2} className="mt-5 md:mt-4 lg:mt-5"><p className="text-body">Concepts to fit your HR management app</p></Reveal>
           <Reveal y={60} delay={0.3} className="mt-5 md:mt-[23px] lg:mt-[30px]"><Button label="Try Hirely" /></Reveal>
 
-          <ul className="mt-10 flex flex-col gap-[10px]">
+          <ul className="mt-10 flex flex-col gap-[10px] md:relative md:block md:h-[var(--kf-list)]" style={{ '--kf-list': `${listH}px` } as CSSProperties}>
             {items.map((it, i) => {
               const on = i === active
               const last = i === items.length - 1
               return (
                 <li
                   key={it.title}
-                  className={`relative overflow-hidden rounded-card px-5 ${on ? 'pb-[10px] pt-8' : `pt-[22px] ${last ? 'pb-[22px]' : 'pb-[10px]'}`} md:px-6 md:pb-0 md:pt-6 ${on ? 'md:h-[152px]' : 'md:h-[61px]'}`}
+                  style={{ '--kf-y': `${tops[i]}px`, '--kf-h': `${ACTIVE_H[i]}px` } as CSSProperties}
+                  className={`relative rounded-card px-5 ${on ? 'pb-[10px] pt-8' : `pt-[22px] ${last ? 'pb-[22px]' : 'pb-[10px]'}`} md:absolute md:inset-x-0 md:top-0 md:px-6 md:pb-0 md:pt-6 md:transition-transform md:duration-[350ms] md:ease-out md:[transform:translateY(var(--kf-y))]`}
                 >
-                  <div className={`absolute inset-0 rounded-card bg-surface transition-opacity ${on ? 'opacity-100' : 'opacity-0'}`} />
+                  <div className={`absolute inset-0 rounded-card bg-surface transition-opacity duration-[350ms] ease-out md:bottom-auto md:h-[var(--kf-h)] ${on ? 'opacity-100' : 'opacity-0'}`} />
                   <div className="relative flex flex-col gap-[10px] md:gap-3">
                     <h5 className="text-[18px] font-bold leading-[1.4]">{it.title}</h5>
-                    <p className={`text-body ${on ? 'md:max-w-[486px]' : 'hidden md:block md:max-w-[400px]'}`}>{it.text}</p>
+                    <p className={`text-body ${DESC_W[i]} md:transition-opacity md:duration-[350ms] md:ease-out ${on ? 'md:opacity-100' : 'hidden md:block md:opacity-0'}`} aria-hidden={!on}>{it.text}</p>
                   </div>
                 </li>
               )
@@ -59,16 +105,19 @@ export function KeyFeatures() {
           <img src={cards[active].src} alt="" className="aspect-[415/441] w-full object-cover" />
         </div>
 
-        {/* Tablet/desktop: stacking sticky cards */}
-        <div className="hidden md:flex md:w-[calc(50%-15px)] md:flex-col md:pb-[1032px] lg:w-[615px] lg:pb-[1064px]">
-          {cards.map((c, i) => (
-            <div
-              key={i}
-              className={`sticky top-[120px] flex items-center justify-center rounded-card bg-surface p-[30px] lg:px-[100px] lg:py-16 ${c.cls}`}
-            >
-              <img src={c.src} alt="" className={`h-[448px] w-full lg:h-[441px] ${c.fit}`} />
-            </div>
-          ))}
+        {/* Tablet/desktop: the column keeps the section's scroll length; the stack inside is sticky. */}
+        <div className="hidden md:block md:h-[3089px] md:w-[calc(50%-15px)] lg:h-[3121px] lg:w-[615px]">
+          <div className="sticky top-[120px] h-[589px] lg:h-[621px]">
+            {cards.map((c, i) => (
+              <div
+                key={i}
+                style={{ transform: `translateY(${CARD_Y[active][i]}px)` }}
+                className={`absolute inset-x-0 top-0 flex items-center justify-center rounded-card bg-surface p-[30px] transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] lg:px-[100px] lg:py-16 ${c.cls}`}
+              >
+                <img src={c.src} alt="" className={`h-[448px] w-full lg:h-[441px] ${c.fit}`} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
