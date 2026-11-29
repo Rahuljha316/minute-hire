@@ -34,7 +34,7 @@ const envSchema = z.object({
   GEMINI_MODEL: z
     .string()
     .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.8-flash')
-    .default('gemini-3.8-flash'),
+    .default('gemini-3.5-flash-lite'),
   // Tried once if GEMINI_MODEL is still overloaded (503) or rate limited (429) after one retry.
   GEMINI_FALLBACK_MODEL: z
     .string()
@@ -64,7 +64,7 @@ function loadEnv(): Env {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
     console.error(
       `[env] Invalid environment configuration:\n${lines.join('\n')}\n` +
-        `[env] Set these variables (locally: copy server/.env.example to server/.env).`,
+      `[env] Set these variables (locally: copy server/.env.example to server/.env).`,
     );
     process.exit(1);
   }
