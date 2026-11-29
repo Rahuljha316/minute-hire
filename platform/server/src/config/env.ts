@@ -33,13 +33,13 @@ const envSchema = z.object({
     .transform((v) => (v && v.trim() !== '' ? v.trim() : undefined)),
   GEMINI_MODEL: z
     .string()
-    .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.8-flash')
+    .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.5-flash-lite')
     .default('gemini-3.5-flash-lite'),
   // Tried once if GEMINI_MODEL is still overloaded (503) or rate limited (429) after one retry.
   GEMINI_FALLBACK_MODEL: z
     .string()
-    .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.7-flash')
-    .default('gemini-3.7-flash'),
+    .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id, e.g. gemini-3.5-flash-lite')
+    .default('gemini-3.5-flash-lite'),
   SEED_ADMIN_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),
   SEED_TEACHER_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),
   SEED_STUDENT_PASSWORD: z.string({ required_error: 'is required' }).min(8, 'must be at least 8 characters'),

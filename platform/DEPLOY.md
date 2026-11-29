@@ -84,8 +84,8 @@ Startup order (already in `server/src/server.ts`): validate env → `CREATE SCHE
 | `DB_SSL` | `false` (the Internal URL is a private network; use `true` only with the External URL) |
 | `JWT_SECRET` | New random value, at least 32 characters: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Different from local |
 | `GEMINI_API_KEY` | From https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | `gemini-3.8-flash` |
-| `GEMINI_FALLBACK_MODEL` | `gemini-3.7-flash` (used once after a 503/429 on the main model) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` (tried once after a 503/429 on the main model; same model, so it acts as a second retry) |
 | `SEED_ADMIN_PASSWORD` | **Strong, new** password (at least 12 characters, not the local one) |
 | `SEED_TEACHER_PASSWORD` | Strong, new password |
 | `SEED_STUDENT_PASSWORD` | Strong, new password |
